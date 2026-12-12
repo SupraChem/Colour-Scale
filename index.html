@@ -149,8 +149,8 @@ body.dark{background:#14171c;color:#e6e8eb}.dark fieldset{border-color:#3a4150}.
 <label>Estilo:</label><select id="bLineS"><option value="solid">Continua</option><option value="dash">Guiones</option><option value="dot">Puntos</option></select>
 <label>Separación (pt):</label><input type="number" id="bGap" value="0" min="0" max="20" step="0.5"></div>
 <div class="row"><label><input type="checkbox" id="bOut" checked> Contorno</label><label>Color:</label><input type="color" id="bOutC" value="#000000"><label>Grosor (pt):</label><input type="number" id="bOutW" value="0.8" min="0.1" max="6" step="0.1">
-<label><input type="checkbox" id="bTick" checked> Marcas</label></div>
-<div class="row"><label>Etiquetas:</label><select id="bLab"><option value="ends">Solo extremos</option><option value="every">Cada k</option><option value="all">Todas</option><option value="between">Extremos + intermedias</option><option value="none">Sin etiquetas</option></select>
+<label><input type="checkbox" id="bTick" checked> Marcas</label><label>Largo marca (pt):</label><input type="number" id="bTickL" placeholder="auto" min="0" max="30" step="0.5"><label>Grosor marca (pt):</label><input type="number" id="bTickW" value="0.6" min="0.1" max="6" step="0.1"></div>
+<div class="row"><label>Etiquetas:</label><select id="bLab"><option value="ends">Solo extremos</option><option value="every">Cada k</option><option value="endsk">Extremos + cada k</option><option value="all">Todas</option><option value="between">Extremos + intermedias</option><option value="none">Sin etiquetas</option></select>
 <label>Intermedias:</label><input type="number" id="bMid" value="3" min="0" max="30"><label>k:</label><input type="number" id="bK" value="5" min="1" max="50"><label>Contenido:</label><select id="bType"><option value="val">Valor (concentración)</option><option value="idx">N° de paso</option><option value="hex">HEX</option><option value="rgb">RGB</option></select>
 <label>Decimales:</label><input type="number" id="bDec" placeholder="auto" min="0" max="6"><label>Fuente (pt):</label><input type="number" id="bFs" value="8" min="4" max="24" step="0.5">
 <label>Título:</label><input type="text" id="bTitle" placeholder="[Host] (µM)" style="width:150px"></div>
@@ -460,7 +460,7 @@ buildGallery();$('gsearch').oninput=e=>buildGallery(e.target.value);
 
 
 /* ===================== MOTOR DE FIGURAS (ops → canvas / SVG / PDF / EPS / TIFF) ===================== */
-const NEWIDS=['vmode','vfill','vStart','vStep','unitSel','unitMode','smM','smWin','smOrd','smPass','smOver','offY','vref','rlab','href','annT','annX','annY','shA','shB','peaks','leg','legPos','tkl','hbins','cvdView','bMid','ctype','msz','ylog','figW','figH','jpre','fontFam','fs','aw','axStyle','grid','minor','boldLab','arrow','norm','yfac','zrev','panel','xmin','xmax','ymin','ymax','dpi','jq','transp','bMode','bOri','bW','bH','bGap','bLines','bLineC','bLineW','bLineS','bOut','bOutC','bOutW','bLab','bK','bType','bDec','bFs','bTitle','bTick','bFlip'];
+const NEWIDS=['vmode','vfill','vStart','vStep','unitSel','unitMode','smM','smWin','smOrd','smPass','smOver','offY','vref','rlab','href','annT','annX','annY','shA','shB','peaks','leg','legPos','tkl','hbins','cvdView','bMid','ctype','msz','ylog','figW','figH','jpre','fontFam','fs','aw','axStyle','grid','minor','boldLab','arrow','norm','yfac','zrev','panel','xmin','xmax','ymin','ymax','dpi','jq','transp','bMode','bOri','bW','bH','bGap','bLines','bLineC','bLineW','bLineS','bOut','bOutC','bOutW','bLab','bK','bType','bDec','bFs','bTitle','bTick','bTickL','bTickW','bFlip'];
 const uiState=()=>{const o={};NEWIDS.forEach(id=>{const e=$(id);o[id]=e.type=='checkbox'?e.checked:e.value});return o};
 const applyUI=o=>{NEWIDS.forEach(id=>{if(o[id]===undefined)return;const e=$(id);if(e.type=='checkbox')e.checked=o[id];else e.value=o[id]})};
 const mm=v=>v*72/25.4,num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
@@ -551,6 +551,7 @@ const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCod
 /* ---------- construcción de documentos ---------- */
 function labelText(i){const t=$('bType').value;if(t=='idx')return String(i+1);if(t=='hex')return r2h(cols[i]);if(t=='rgb')return cols[i].join(',');
 if(DATA&&DATA.names)return label(i);return valStr(i,$('bDec').value)}
+const tickLen=fs=>{const v=parseFloat($('bTickL').value);return isFinite(v)&&v>=0?v:fs*.4};
 function barOps(ops,x,y,len,th,ori,fs,fgc){const n=cols.length,mode=$('bMode').value,gap=mode=='discrete'?Math.max(0,num('bGap',0)):0,hx=cols.map(r2h);
 const idx=[...Array(n).keys()];if($('bFlip').checked)idx.reverse();const H=ori=='h';
 const bs=mode=='discrete'?(len-gap*(n-1))/n:0,lc=$('bLineC').value,lwid=num('bLineW',.5),ld=dashOf($('bLineS').value,lwid);
@@ -561,21 +562,22 @@ if($('bLines').checked&&gap==0)for(let k=1;k<n;k++){const p=k*bs;ops.push(H?{t:'
 else{ops.push({t:'grad',x,y,w:H?len:th,h:H?th:len,dir:H?'h':'v',stops:n==1?[[0,hx[0]],[1,hx[0]]]:idx.map((j,k)=>[k/(n-1),hx[j]])});
 if($('bLines').checked)for(let k=0;k<n;k++){const p=n==1?0:k/(n-1)*len;ops.push(H?{t:'line',x1:x+p,y1:y,x2:x+p,y2:y+th,stroke:lc,sw:lwid,dash:ld}:{t:'line',x1:x,y1:y+p,x2:x+th,y2:y+p,stroke:lc,sw:lwid,dash:ld})}}
 if($('bOut').checked)ops.push({t:'rect',x,y,w:H?len:th,h:H?th:len,stroke:$('bOutC').value,sw:num('bOutW',.8)});
-const lab=$('bLab').value,kk=Math.max(1,num('bK',5)|0),tl=fs*.4,tick=$('bTick').checked,mid=Math.max(0,num('bMid',3)|0);
+const lab=$('bLab').value,kk=Math.max(1,num('bK',5)|0),tl=tickLen(fs),tw=Math.max(.1,num('bTickW',.6)),tick=$('bTick').checked,mid=Math.max(0,num('bMid',3)|0);
 if(lab!='none'){let fr=[];
 if(n==1||lab=='ends')fr=[0,1];else if(lab=='between'){fr=[0];for(let i=1;i<=mid;i++)fr.push(i/(mid+1));fr.push(1)}
+else if(lab=='endsk'){for(let d=0;d<n;d++)if(d==0||d==n-1||d%kk==0)fr.push(d/(n-1))}
 else{for(let d=0;d<n;d+=(lab=='all'?1:kk))fr.push(d/(n-1))}
 const seen=new Set(),dec=$('bDec').value,noNames=!(DATA&&DATA.names);
 fr.forEach(f=>{const d=Math.round(f*(n-1));if(mode=='discrete'){if(seen.has(d))return;seen.add(d)}
 const p=mode=='discrete'?d*(bs+gap)+bs/2:f*len;let txt;
 if(mode=='continuous'&&lab=='between'&&$('bType').value=='val'&&noNames&&f>0&&f<1){const fi=($('bFlip').checked?1-f:f);txt=fracStr(fi*(n-1),dec)}
 else txt=labelText(idx[d]);
-if(H){if(tick)ops.push({t:'line',x1:x+p,y1:y+th,x2:x+p,y2:y+th+tl,stroke:fgc,sw:.6});ops.push({t:'text',x:x+p,y:y+th+(tick?tl:0)+fs*1.0,s:txt,size:fs,color:fgc,anchor:'middle'})}
-else{if(tick)ops.push({t:'line',x1:x+th,y1:y+p,x2:x+th+tl,y2:y+p,stroke:fgc,sw:.6});ops.push({t:'text',x:x+th+(tick?tl:0)+fs*.4,y:y+p+fs*.35,s:txt,size:fs,color:fgc,anchor:'start'})}})}
+if(H){if(tick)ops.push({t:'line',x1:x+p,y1:y+th,x2:x+p,y2:y+th+tl,stroke:fgc,sw:tw});ops.push({t:'text',x:x+p,y:y+th+(tick?tl:0)+fs*1.0,s:txt,size:fs,color:fgc,anchor:'middle'})}
+else{if(tick)ops.push({t:'line',x1:x+th,y1:y+p,x2:x+th+tl,y2:y+p,stroke:fgc,sw:tw});ops.push({t:'text',x:x+th+(tick?tl:0)+fs*.4,y:y+p+fs*.35,s:txt,size:fs,color:fgc,anchor:'start'})}})}
 const ttl=barTitle();if(ttl)ops.push({t:'text',x:H?x+len/2:x+th/2,y:y-fs*.6,s:ttl,size:fs,bold:true,color:fgc,anchor:'middle'})}
-function barDoc(){const fs=num('bFs',8),len=mm(num('bW',60)),th=mm(num('bH',6)),ori=$('bOri').value,lab=$('bLab').value!='none',ttl=barTitle(),fg=fgFor();
-let W,H,x,y;if(ori=='h'){W=len+2*(lab?fs*3.4:3);H=(ttl?fs*1.9:3)+th+(lab?fs*2.6:3);x=(W-len)/2;y=ttl?fs*1.9:3}
-else{W=th+(lab?fs*6.5:4)+(ttl?fs*3:0);H=len+(ttl?fs*2.6:4)+fs*.8;x=(ttl?fs*1.5:2);y=ttl?fs*2.2:fs*.4+2}
+function barDoc(){const fs=num('bFs',8),len=mm(num('bW',60)),th=mm(num('bH',6)),ori=$('bOri').value,lab=$('bLab').value!='none',ttl=barTitle(),fg=fgFor(),xt=$('bTick').checked?Math.max(0,tickLen(fs)-fs*.4):0;
+let W,H,x,y;if(ori=='h'){W=len+2*(lab?fs*3.4:3);H=(ttl?fs*1.9:3)+th+(lab?fs*2.6+xt:3);x=(W-len)/2;y=ttl?fs*1.9:3}
+else{W=th+(lab?fs*6.5+xt:4)+(ttl?fs*3:0);H=len+(ttl?fs*2.6:4)+fs*.8;x=(ttl?fs*1.5:2);y=ttl?fs*2.2:fs*.4+2}
 const ops=[];if(!$('transp').checked)ops.push({t:'bg',c:$('bg').value});barOps(ops,x,y,len,th,ori,fs,fg);return{ops,W,H,fam:$('fontFam').value}}
 
 function niceT(a,b,k=5){return niceTicks(a,b,k)}
